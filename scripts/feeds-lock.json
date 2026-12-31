@@ -1,0 +1,110 @@
+[
+  {
+    "id": "gtfs-20261231-072152",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261231-072152/output_gtfs.zip",
+    "sha256": "2e460654a13967df6f4940776326344c36211f823ae710f14ade2dd522bc7c2b",
+    "schedules": 14615
+  },
+  {
+    "id": "gtfs-20261230-074004",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261230-074004/output_gtfs.zip",
+    "sha256": "c54eca74495f4d576fa9fdcd0db58c075bb54542f7bc0b7a95e2b01359e90f91",
+    "schedules": 13759
+  },
+  {
+    "id": "gtfs-20261229-095553",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261229-095553/output_gtfs.zip",
+    "sha256": "b259b56d13a0d4d0baccfeb0ae19376540019fae9a614ce8fa0b616fd909ebd2",
+    "schedules": 13396
+  },
+  {
+    "id": "gtfs-20261228-061841",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261228-061841/output_gtfs.zip",
+    "sha256": "cdd8c744ae31d700848d1a7770717ec9c18200f75fd1144ecf076dee2f5a1bf3",
+    "schedules": 13138
+  },
+  {
+    "id": "gtfs-20261227-063846",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261227-063846/output_gtfs.zip",
+    "sha256": "389134790de85756eb076257bb7ef7af41a25db47544274782e3aa74f90191f1",
+    "schedules": 21189
+  },
+  {
+    "id": "gtfs-20261226-081537",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261226-081537/output_gtfs.zip",
+    "sha256": "c615fb3df8d14db8d41892bab8642fefd3a2abad05d5c2126949d41a407cbedf",
+    "schedules": 21081
+  },
+  {
+    "id": "gtfs-20261225-083118",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261225-083118/output_gtfs.zip",
+    "sha256": "2621c1b84400184cc0be42aef3d620991f6dcb92ed8c18bef4beca837e7428a1",
+    "schedules": 20873
+  },
+  {
+    "id": "gtfs-20261224-102927",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261224-102927/output_gtfs.zip",
+    "sha256": "b0d12f30e483a074a3fb61b1cc80dff47c458d21e7f17e537b84e770a8b21293",
+    "schedules": 20502
+  },
+  {
+    "id": "gtfs-20261223-080106",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261223-080106/output_gtfs.zip",
+    "sha256": "f2d6a6d8cc21b6f8be412e4cd26d64f66d0386ea91b7f8b2409d354e170c171a",
+    "schedules": 20409
+  },
+  {
+    "id": "gtfs-20261222-084124",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261222-084124/output_gtfs.zip",
+    "sha256": "64dda8008382bf40296727091d8ce2ae21f19f192dcdc37fbd2695d234643b83",
+    "schedules": 20286
+  },
+  {
+    "id": "gtfs-20261221-054817",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261221-054817/output_gtfs.zip",
+    "sha256": "b4d6c6d5612a25a8817ff842ceae52e3e6ccd1ef723dbcf35bbe9ee9141f471b",
+    "schedules": 12102
+  },
+  {
+    "id": "gtfs-20261220-065539",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261220-065539/output_gtfs.zip",
+    "sha256": "ccc68bd4d09fcbbc18439e98b6b3a6badda424c4c7b2ae422879ec386a33da26",
+    "schedules": 12237
+  },
+  {
+    "id": "gtfs-20261219-060701",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261219-060701/output_gtfs.zip",
+    "sha256": "44f50d1b1b2fb7cd9ac0b324627506437db0f235c4a7d8fe59eaf3fb0dfdb1ae",
+    "schedules": 12207
+  },
+  {
+    "id": "gtfs-20261218-083251",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261218-083251/output_gtfs.zip",
+    "sha256": "62c971c70c3f1126ffa9342ec6a8944cd02ffdb72a411311dabe73e7c20af5ef",
+    "schedules": 12181
+  },
+  {
+    "id": "gtfs-20261216-154649",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261216-154649/output_gtfs.zip",
+    "sha256": "298832afb6ca1d689100c3c0b98bf2e9704c306abf06ac3eddd1b1aa5cd6383a",
+    "schedules": 12127
+  },
+  {
+    "id": "gtfs-20261216-075105",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261216-075105/output_gtfs.zip",
+    "sha256": "50b0e814661dd4c6a15c3e90a85aea6e86cb3396d08068c1d9f8c7bc5223b072",
+    "schedules": 12114
+  },
+  {
+    "id": "gtfs-20261215-092506",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261215-092506/output_gtfs.zip",
+    "sha256": "2bf50b04a29749e5b8e28b30d9e3f086b925c5735490f1f5464705a25b003bb7",
+    "schedules": 12101
+  },
+  {
+    "id": "gtfs-20261214-231133",
+    "url": "https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261214-231133/output_gtfs.zip",
+    "sha256": "f6be0b45439e5cd483e19b87985c9bef0088ba20f00b9e00623e530b5134cfa5",
+    "schedules": 12194
+  }
+]
