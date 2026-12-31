@@ -82,7 +82,11 @@ def gtfs(path):
             if t['trip_id'].startswith('DUMMY') or not CODE.fullmatch(c):
                 skipped += 1
                 continue
-            trips[t['trip_id']] = {'id': t['trip_id'], 'codes': aliases(c), 'stops': [], 'service': t['service_id']}
+            route = t.get('route_id','').upper()
+            codes = aliases(c)
+            if '/' in route and CODE.fullmatch(route) and c in aliases(route):
+                codes = list(dict.fromkeys(codes + aliases(route)))
+            trips[t['trip_id']] = {'id': t['trip_id'], 'codes': codes, 'stops': [], 'service': t['service_id']}
         for s in rows('stop_times.txt'):
             t = trips.get(s['trip_id'])
             if t is None: continue
@@ -128,7 +132,7 @@ def sync():
         assert re.fullmatch(r'gtfs-[0-9]{8}-[0-9]{6}',tag)
         url = 'https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/'+tag+'/output_gtfs.zip'
         assert url == feed['url']
-        if tag in existing and (OUT/existing[tag]['file']).exists(): continue
+        if tag in existing and existing[tag].get('codeIndex',1)>=feed.get('codeIndex',1) and (OUT/existing[tag]['file']).exists(): continue
         path = Path(tag+'.zip')
         download(url,path)
         assert hashlib.sha256(path.read_bytes()).hexdigest()==feed['sha256']
@@ -136,7 +140,7 @@ def sync():
         assert len(records)==feed['schedules'] and len(records)>10000
         d=tag.split('-')[1]
         item=save_snapshot(records,d[:4]+'.'+d[4:6]+'.'+d[6:],'chinese-railway-gtfs (CC BY 4.0)',skip)
-        item.update(id=tag,url=url)
+        item.update(id=tag,url=url,codeIndex=feed.get('codeIndex',1))
         existing[tag]=item
     catalog.update(discovered=len(existing),snapshots=sorted(existing.values(),key=lambda s:(s['date'],s['id'])),generatedAt=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
     index.write_text(json.dumps(catalog,ensure_ascii=False,indent=2),'utf8')
