@@ -17,7 +17,9 @@ The [backfill workflow](https://github.com/iicpcw/rail-atlas-data/actions/workfl
 
 The job queries one train at a time and resumes missing records from verified checkpoints. Once all catalogs have been enumerated, `expected` and `missing` give the totals across editions. Unknown totals remain null. Each edition must contain every train identifier in its own catalog. A train with the same number in two editions is checked in each edition separately.
 
-The [recovery workflow](https://github.com/iicpcw/rail-atlas-data/actions/workflows/history-watch.yml) checks twice per hour for interrupted batches. It respects service cooldowns and the server's Retry-After header. The worker normally dispatches the next batch immediately after publishing its checkpoint. The recovery workflow retires after verifying the final published data.
+The [recovery workflow](https://github.com/iicpcw/rail-atlas-data/actions/workflows/history-watch.yml) checks twice per hour for interrupted batches. It respects service cooldowns and the server's Retry-After header. The worker normally dispatches the next batch immediately after publishing its checkpoint. The recovery workflow retires when all catalog counts are satisfied and the remaining total is zero.
+
+The worker reuses the pinned catalogs, opens only the current partial edition, and checks newly received train records and changed files. Completed snapshots are left untouched. Recovery tests run on code changes only.
 
 Run `node scripts/check-history.cjs` to verify the historical data, `node scripts/test-continuation.cjs` to test recovery using local fixtures, and `python scripts/verify.py` to verify the bulk feeds.
 

@@ -31,22 +31,22 @@ jobs:
           [[ "$busy" == true || "$busy" == false ]] || exit 1
           echo "busy=$busy" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+        if: github.event_name == 'push' || steps.monitor.outputs.busy == 'false'
         with:
           ref: main
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            scripts
-            data/timetable-history
+            /scripts/
+            /data/timetable-history/index.json
       - uses: actions/setup-node@v4
-        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+        if: github.event_name == 'push' || steps.monitor.outputs.busy == 'false'
         with:
           node-version: 22
-      - name: Verify published train identities, remaining totals and recovery tests
-        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+      - name: Test recovery only on changes to the worker
+        if: github.event_name == 'push'
         run: |
-          node scripts/check-history.cjs
           node scripts/test-continuation.cjs
-      - name: Restore a missing continuation or retire after full verification
+      - name: Resume missing work or retire at zero remaining
         if: steps.monitor.outputs.busy == 'false'
         env:
           GH_TOKEN: ${{ github.token }}

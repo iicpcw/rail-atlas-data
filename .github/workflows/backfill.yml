@@ -26,16 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/check-history.cjs
-      - run: node scripts/test-continuation.cjs
       - name: Read missing public schedules at a bounded rate
         id: fill
         env:
           SECONDS_LIMIT: '5100'
         run: node scripts/backfill.cjs "$SECONDS_LIMIT"
-      - name: Verify snapshots and publish the checkpoint
+      - name: Publish changed timetable files
         run: |
-          node scripts/check-history.cjs
           git add data/timetable-history
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'

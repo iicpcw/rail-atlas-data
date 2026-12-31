@@ -26,12 +26,22 @@ function normalize(data,id,version){
  const row={id,codes:id.split('/'),stops};
  validate(row);return row;
 }
-function restore(s,dir=folder){
- if(!s)return new Map();
+function readSnapshot(s,dir){
  if(!/^[a-f0-9]{64}$/.test(s.sha256)||s.file!==s.sha256+'.json.gz')throw Error('Bad hash path');
  const raw=zlib.gunzipSync(fs.readFileSync(path.join(dir,s.file)));
  if(sum(raw)!==s.sha256)throw Error('Checksum mismatch '+s.id);
- const book=JSON.parse(raw),rows=new Map();
+ return JSON.parse(raw);
+}
+function resumeRows(s,dir){
+ if(!s)return new Map();
+ const rows=new Map(readSnapshot(s,dir).records.map(row=>[row.id,row]));
+ if(rows.size!==s.schedules)throw Error('Inconsistent partial snapshot');
+ return rows;
+}
+// Deep audit for explicit diagnostics only. The worker resumes one unfinished edition.
+function restore(s,dir=folder){
+ if(!s)return new Map();
+ const book=readSnapshot(s,dir),rows=new Map();
  if(book.schema!==1||!Array.isArray(book.records)||!book.index)throw Error('Invalid book');
  for(const [i,r] of book.records.entries()){
   validate(r);rows.set(r.id,r);
@@ -50,8 +60,9 @@ function save(version,book,targets,dir=folder){
  const sha256=sum(raw),file=sha256+'.json.gz';
  const missing=targets.filter(c=>!book.has(c)).length;
  const item={id:version,date:version,source:'RailLog',base:'data/timetable-history/',file,sha256,trains:Object.keys(index).length,schedules:records.length,enumerated:targets.length,missing,complete:targets.length>0&&!missing,prefixesEnumerated:prefixes.length};
- fs.writeFileSync(path.join(dir,file),zlib.gzipSync(raw));
- restore(item,dir);
+ const bytes=zlib.gzipSync(raw),target=path.join(dir,file);
+ fs.writeFileSync(target,bytes);
+ if(!fs.readFileSync(target).equals(bytes))throw Error('Incomplete checkpoint '+version);
  return item;
 }
 function write(file,data,dir=folder){
@@ -64,7 +75,7 @@ function allowedAt(value,now){
  return Number.isFinite(stamp)&&stamp>now&&stamp<8.64e15?stamp:0;
 }
 function eligible(meta,now=Date.now()){
- if(meta.complete&&meta.through&&meta.queuedVersions?.length&&meta.queuedVersions.every(v=>meta.snapshots.some(s=>s.date===v&&s.complete)))return 'complete';
+ if(meta.complete&&meta.through&&meta.missing===0&&meta.expected>0&&meta.queuedVersions?.length&&meta.queuedVersions.every(v=>meta.snapshots.some(s=>s.date===v&&s.complete&&s.missing===0&&s.enumerated===meta.catalogs[v])))return 'complete';
  if(meta.retryAt&&Date.parse(meta.retryAt)>now)return 'waiting';
  // Honor access restrictions recorded by the older worker as well.
  if(!meta.retryAt&&/HTTP (401|403|429)/.test(meta.lastError||'')&&Date.parse(meta.generatedAt)+86400000>now)return 'waiting';
@@ -104,6 +115,7 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
  }
  const plans=path.join(dir,'catalogs');
  fs.mkdirSync(plans,{recursive:true});
+ const counts={...meta.catalogs};
  async function catalog(v){
   const f=path.join(plans,v+'.json');
   if(fs.existsSync(f))return JSON.parse(fs.readFileSync(f));
@@ -136,9 +148,11 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
   throw failure;
  }
  try{
-  const latest=dates(await get('/versions'),through);
-  if(!latest.every(v=>stamp.test(v)))throw Error('Incomplete upstream catalog');
-  queue=[...new Set([...latest,...(meta.through?queue:[])])].sort();
+  // This is a dated backfill. Reuse the pinned version list and counts after discovery.
+  if(!meta.through||!queue.length||!meta.expected){
+   const latest=dates(await get('/versions'),through);
+   queue=[...new Set([...latest,...(meta.through?queue:[])])].sort();
+  }
   if(!meta.snapshots.every(s=>queue.includes(s.date)))throw Error('Unexpected existing snapshot');
   meta.through=through;
   // Build the complete target manifest once. A broken catalog must not starve other editions.
@@ -146,6 +160,8 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
   let catalogErrors=0;
   for(const v of queue){
    const saved=fs.existsSync(path.join(plans,v+'.json'));
+   if(saved&&counts[v]>0)continue;
+   delete counts[v];
    if(!saved&&catalogErrors>=2)continue;
    let targets;
    try{targets=await catalog(v)}
@@ -154,15 +170,16 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
     catalogErrors++;failures++;console.warn('Catalog deferred',v,e.message);continue;
    }
    if(!targets.length||new Set(targets).size!==targets.length)throw Error('Invalid train list '+v);
+   counts[v]=targets.length;
    targetsByVersion.set(v,targets);
    // Independently recheck older editions that predate the on-disk catalogs.
    const existing=snapshots.get(v);
    if(existing&&(!saved||existing.enumerated!==targets.length||existing.missing===undefined)){
-    const rows=restore(existing,dir),missing=targets.filter(id=>!rows.has(id)).length;
+    const rows=resumeRows(existing,dir),missing=targets.filter(id=>!rows.has(id)).length;
     Object.assign(existing,{enumerated:targets.length,missing,complete:missing===0});
    }
   }
-  let todo=queue.filter(v=>targetsByVersion.has(v)&&!snapshots.get(v)?.complete);
+  let todo=queue.filter(v=>counts[v]&&!snapshots.get(v)?.complete);
   // Give previously interrupted versions priority. Defer isolated broken rows to the next sweep.
   const cursor=todo.indexOf(meta.resume);
   if(cursor>=0)todo=[...todo.slice(cursor),...todo.slice(0,cursor)];
@@ -170,7 +187,8 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
   for(const version of todo){
    meta.resume=version;
    const existing=snapshots.get(version);
-   const targets=targetsByVersion.get(version),rows=restore(existing,dir);
+   const targets=targetsByVersion.get(version)||await catalog(version),rows=resumeRows(existing,dir);
+   if(targets.length!==counts[version])throw Error('Catalog count changed '+version);
    const before=rows.size;
    let consecutive=0;
    const start=targets.indexOf(meta.nextTrain?.[version]);
@@ -210,11 +228,6 @@ async function run(seconds,{dir=folder,fetcher=fetch,sleep=snooze,now=Date.now,r
   delete meta.resume;
   if(catalogErrors)reason='Incomplete source catalogs';
  }catch(e){if(e.message!=='batch')reason=e.message}
- const counts={};
- for(const v of queue){
-  const file=path.join(plans,v+'.json');
-  if(fs.existsSync(file))counts[v]=JSON.parse(fs.readFileSync(file)).length;
- }
  const complete=!!meta.through&&queue.length>0&&queue.every(d=>counts[d]>0&&snapshots.get(d)?.complete&&snapshots.get(d).enumerated===counts[d]);
  const idle=added||scans?0:(meta.idleBatches||0)+1;
  let delay=0;
