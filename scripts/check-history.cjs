@@ -22,10 +22,36 @@ for(const s of meta.snapshots){
  const file=path.join(__dirname,'../data/timetable-history/catalogs',s.date+'.json');
  if(fs.existsSync(file)){
   const ids=JSON.parse(fs.readFileSync(file));
+  assert.equal(new Set(ids).size,ids.length);
   assert.equal(ids.length,s.enumerated);
   assert.equal(ids.every(i=>rows.has(i)),s.complete);
+  if(s.missing!==undefined)assert.equal(s.missing,ids.filter(i=>!rows.has(i)).length);
  }
 }
 assert.equal(new Set(meta.snapshots.map(s=>s.date)).size,meta.snapshots.length);
-if(meta.complete)assert(meta.queuedVersions.every(d=>meta.snapshots.some(s=>s.date===d&&s.complete)));
+if(meta.catalogs){
+ const queue=meta.queuedVersions;
+ assert(queue.length>0&&new Set(queue).size===queue.length);
+ assert(meta.snapshots.every(s=>queue.includes(s.date)));
+ assert(Object.keys(meta.catalogs).every(v=>queue.includes(v)));
+ for(const v of queue){
+  assert(/^\d{4}\.\d\d\.\d\d$/.test(v)&&v<=meta.through);
+  const file=path.join(__dirname,'../data/timetable-history/catalogs',v+'.json');
+  if(!fs.existsSync(file)){assert(!meta.catalogs[v]);continue}
+  const ids=JSON.parse(fs.readFileSync(file));
+  assert(ids.length>0&&ids.every(id=>typeof id==='string'&&id.trim()));
+  assert.equal(ids.length,new Set(ids).size);
+  assert.equal(meta.catalogs[v],ids.length);
+ }
+ if(queue.every(v=>meta.catalogs[v])){
+  assert.equal(meta.expected,queue.reduce((n,v)=>n+meta.catalogs[v],0));
+  const remaining=queue.reduce((n,v)=>n+(meta.snapshots.find(s=>s.date===v)?.missing??meta.catalogs[v]),0);
+  assert.equal(meta.missing,remaining);
+  assert.equal(meta.complete,remaining===0);
+ }else assert(!meta.complete&&meta.missing===null&&meta.expected===null);
+}
+if(meta.complete){
+ assert(meta.queuedVersions.length>0&&meta.missing===0);
+ assert(meta.queuedVersions.every(d=>meta.catalogs[d]&&meta.snapshots.some(s=>s.date===d&&s.complete&&s.missing===0&&s.enumerated===meta.catalogs[d])));
+}
 console.log('PASS verified '+meta.snapshots.length+' historical snapshots, aliases, checksums and resume integrity');

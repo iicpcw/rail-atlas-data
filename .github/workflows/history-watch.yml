@@ -1,0 +1,60 @@
+name: Maintain train history
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/history-watch.yml'
+      - '.github/workflows/backfill.yml'
+      - 'scripts/backfill.cjs'
+      - 'scripts/check-history.cjs'
+      - 'scripts/test-continuation.cjs'
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: history-recovery
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for an active or queued batch
+        id: monitor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backfill.yml/runs?per_page=20" --jq '.workflow_runs | any(.status != "completed")')
+          [[ "$busy" == true || "$busy" == false ]] || exit 1
+          echo "busy=$busy" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            data/timetable-history
+      - uses: actions/setup-node@v4
+        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+        with:
+          node-version: 22
+      - name: Verify published train identities, remaining totals and recovery tests
+        if: github.event_name != 'schedule' || steps.monitor.outputs.busy == 'false'
+        run: |
+          node scripts/check-history.cjs
+          node scripts/test-continuation.cjs
+      - name: Restore a missing continuation or retire after full verification
+        if: steps.monitor.outputs.busy == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(node -p "require('./scripts/backfill.cjs').eligible(require('./data/timetable-history/index.json'))")
+          case "$state" in
+            ready) gh workflow run backfill.yml --ref main ;;
+            waiting) node -p "require('./data/timetable-history/index.json').retryAt || 'Service cooldown'" ;;
+            complete) gh workflow disable history-watch.yml ;;
+            *) exit 1 ;;
+          esac
