@@ -1,0 +1,54 @@
+name: Backfill verified train stops
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/backfill.cjs', '.github/workflows/backfill.yml']
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: Continuation number
+        default: '1'
+        required: true
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: rail-history
+  cancel-in-progress: false
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-history.cjs
+      - name: Read missing public schedules at a bounded rate
+        id: fill
+        env:
+          SECONDS_LIMIT: ${{ github.event_name == 'push' && '105' || '10200' }}
+        run: node scripts/backfill.cjs "$SECONDS_LIMIT"
+      - name: Verify snapshots and publish the checkpoint
+        run: |
+          node scripts/check-history.cjs
+          git add data/timetable-history
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Backfill verified historical train stops"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - name: Continue until all eligible train records are verified
+        if: steps.fill.outputs.again == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BATCH: ${{ inputs.batch || '0' }}
+        run: |
+          [[ "$BATCH" =~ ^[0-9]+$ ]] && (( BATCH < 190 )) || exit 1
+          gh workflow run backfill.yml --ref main -f batch="$((BATCH + 1))"
+      - name: Alert on persistent service errors
+        if: steps.fill.outputs.paused == 'true'
+        run: exit 1
